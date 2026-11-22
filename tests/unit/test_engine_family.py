@@ -77,7 +77,12 @@ class EngineFamily(unittest.TestCase):
 
     def test_known_readers_still_require_engine_verification(self):
         for profile in RUNTIME_PROFILES.values():
-            metadata = (profile.version, profile.snapshot_hash, ['product', 'no-shared_data', 'compressed-pointers'], 'arm64', 'android')
+            flags = ['product', 'no-shared_data', 'compressed-pointers']
+            if profile.legacy_features:
+                flags = ['product', 'no-code_comments', 'no-dwarf_stack_traces_mode',
+                         'dedup_instructions', 'no-tsan', 'no-msan', 'arm64', 'android',
+                         'compressed-pointers']
+            metadata = (profile.version, profile.snapshot_hash, flags, 'arm64', 'android')
             with patch.object(extract, 'is_shorebird_engine', return_value=True), \
                     patch.object(extract, 'extract_dart_info', return_value=metadata), \
                     patch.object(extract, 'extract_libflutter_info', return_value=([profile.engine], profile.version, 'arm64', 'android')):

@@ -11,7 +11,7 @@ from typing import Optional
 import requests
 
 from reader_profiles import (candidate_profiles, reader_profile, runtime_profile,
-                             verify_build_flags, verify_engine_profile)
+                             verify_engine_profile, verify_profile_features)
 
 # Public upstream layout/ABI sources. Equality is deliberately conservative;
 # it does not establish equality of unavailable fork sources.
@@ -131,12 +131,23 @@ def select_reader(version, os_name, arch, compressed, snapshot_hash, engine_ids,
             return ReaderSelection(exact, version, runtime_profile(exact).engine)
     except RuntimeError as error:
         exact_error = error
-    candidates = candidate_profiles(version, os_name, arch, compressed, snapshot_hash)
+    candidates = [name for name in candidate_profiles(version, os_name, arch, compressed, snapshot_hash)
+                  if runtime_profile(name).source_candidates]
     if not candidates:
         if exact_error:
             raise exact_error
         raise RuntimeError(f'Shorebird snapshot format {snapshot_hash} (Dart {version}) has no eligible reader candidate')
-    verify_build_flags(flags)
+    eligible = []
+    feature_failure = None
+    for name in candidates:
+        try:
+            verify_profile_features(name, flags)
+        except RuntimeError as error:
+            feature_failure = error
+        else:
+            eligible.append(name)
+    if not eligible:
+        raise feature_failure
     print('Reader selection: no exact build registration; checking same-format candidates.', flush=True)
     try:
         engine, candidate_base = _engine_source(cache, engine_ids, version)
@@ -144,7 +155,7 @@ def select_reader(version, os_name, arch, compressed, snapshot_hash, engine_ids,
         prefix = f'{exact_error}; ' if exact_error else ''
         raise RuntimeError(prefix + f'Candidate source qualification failed: {error}') from error
     failures = []
-    for name in candidates:
+    for name in eligible:
         profile = runtime_profile(name)
         print(f'Reader candidate: {name} (reader Dart {profile.version}, input Dart {version})', flush=True)
         try:

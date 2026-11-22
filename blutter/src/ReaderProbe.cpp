@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "InstructionsTableCompat.h"
 #include "ReaderProbe.h"
 #include "DartThreadInfo.h"
 #include "ElfHelper.h"
@@ -30,7 +31,7 @@ void WriteReaderProbe(const std::filesystem::path& destination, uintptr_t librar
 	const auto& table = dart::InstructionsTable::Handle(
 		thread->zone(), dart::InstructionsTable::RawCast(tables.At(0)));
 	const auto* data = table.rodata();
-	const auto& codes = dart::Array::Handle(thread->zone(), table.code_objects());
+	const auto& codes = dart::Array::Handle(thread->zone(), SnapshotSdk::CodeObjects(table));
 	if (!data || !data->length || data->length > imageSize / 4 ||
 		data->first_entry_with_code > data->length ||
 		codes.Length() != data->length - data->first_entry_with_code)
@@ -90,7 +91,7 @@ void WriteReaderProbe(const std::filesystem::path& destination, uintptr_t librar
 	VM_STUB_CODE_LIST(WRITE_STUB_RANGE);
 #undef WRITE_STUB_RANGE
 	file << "]}\n";
-#elif defined(BLUTTER_SHOREBIRD_DB65)
+#elif defined(BLUTTER_SHOREBIRD_DB65) || defined(BLUTTER_SHOREBIRD_4503) || defined(BLUTTER_SHOREBIRD_C67C) || defined(BLUTTER_SHOREBIRD_7BE3)
 	file << "],\"abi_kind\":\"guarded_relocations_v1\"}\n";
 #else
 	file << "]}\n";

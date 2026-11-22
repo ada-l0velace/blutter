@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "InstructionsTableCompat.h"
 #include "FieldInputOrigins.h"
 #include "CapturedFieldValues.h"
 #include "FreshFieldInitializations.h"
@@ -264,7 +265,7 @@ static SnapshotAnalysis::CompletionBody ReadCompletionBody(const dart::Instructi
 	SnapshotAnalysis::CompletionBody result{end};
 	const auto first=table.rodata()->first_entry_with_code;
 	if (index<first) return result;
-	const auto& codes=dart::Array::Handle(table.code_objects());
+	const auto& codes=dart::Array::Handle(SnapshotSdk::CodeObjects(table));
 	if (index-first>=static_cast<uint64_t>(codes.Length())) return result;
 	const auto& code=dart::Code::Handle(dart::Code::RawCast(codes.At(index-first)));
 	if (code.IsNull() || code.IsUnknownDartCode() || code.PayloadStart()<base || code.PayloadStart()-base!=payload ||
@@ -548,7 +549,7 @@ void DartDumper::DumpCoverageAudit(const char* filename)
 		if (t) of << ',';
 		const auto& table = dart::InstructionsTable::Handle(
 			zone, dart::InstructionsTable::RawCast(tables.At(t)));
-		const auto& codes = dart::Array::Handle(zone, table.code_objects());
+		const auto& codes = dart::Array::Handle(zone, SnapshotSdk::CodeObjects(table));
 		const auto* data = table.rodata();
 		const auto startPc = table.EntryPointAt(0) - data->entries()[0].pc_offset;
 		of << std::format("{{\"index\":{},\"data_address\":{},\"start_pc\":{},\"count\":{},\"first_with_code\":{},\"retained_code_count\":{},\"entries\":[",
@@ -1659,7 +1660,13 @@ void DartDumper::DumpSnapshotCode(const char* asm_dir)
 			std::tuple(found->second.primary->Address(), found->second.primary->FullName())) found->second.primary = function;
 	}
 	const auto& pool = app.GetObjectPool();
-#if defined(BLUTTER_SHOREBIRD_DB65)
+#if defined(BLUTTER_SHOREBIRD_7BE3)
+	const std::string profileName = "shorebird_7be3";
+#elif defined(BLUTTER_SHOREBIRD_C67C)
+	const std::string profileName = "shorebird_c67c";
+#elif defined(BLUTTER_SHOREBIRD_4503)
+	const std::string profileName = "shorebird_4503";
+#elif defined(BLUTTER_SHOREBIRD_DB65)
 	const std::string profileName = "shorebird_db65";
 #elif defined(BLUTTER_SHOREBIRD_26A7)
 	const std::string profileName = "shorebird_26a7";

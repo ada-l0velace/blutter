@@ -54,6 +54,10 @@ class ReaderProfiles(unittest.TestCase):
                 keys.add(info.sdk_key)
                 self.assertTrue((Path(__file__).resolve().parents[2] / 'scripts' / profile.patch).is_file())
                 flags = {'product', 'no-shared_data', 'compressed-pointers'}
+                if profile.legacy_features:
+                    flags = {'product', 'no-code_comments', 'no-dwarf_stack_traces_mode',
+                             'dedup_instructions', 'no-tsan', 'no-msan', 'arm64',
+                             'android', 'compressed-pointers'}
                 verify_engine_profile(name, [profile.engine], flags)
                 for other in RUNTIME_PROFILES.values():
                     if other != profile:

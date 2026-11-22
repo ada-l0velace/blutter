@@ -44,8 +44,26 @@ constexpr bool ValidLayout(const Layout& candidate)
 }
 
 // The selected SDK exports these flags; callers use the layout, not its identity.
-#if (defined(BLUTTER_SHOREBIRD_3C9C) + defined(BLUTTER_SHOREBIRD_8399) + defined(BLUTTER_SHOREBIRD_7D8F) + defined(BLUTTER_SHOREBIRD_26A7) + defined(BLUTTER_SHOREBIRD_DB65) + defined(BLUTTER_SHOREBIRD_8768)) > 1
+#if (defined(BLUTTER_SHOREBIRD_3C9C) + defined(BLUTTER_SHOREBIRD_8399) + defined(BLUTTER_SHOREBIRD_7D8F) + defined(BLUTTER_SHOREBIRD_26A7) + defined(BLUTTER_SHOREBIRD_DB65) + defined(BLUTTER_SHOREBIRD_8768) + defined(BLUTTER_SHOREBIRD_4503) + defined(BLUTTER_SHOREBIRD_C67C) + defined(BLUTTER_SHOREBIRD_7BE3)) > 1
 #error "Select only one runtime layout"
+#elif defined(BLUTTER_SHOREBIRD_7BE3)
+inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
+	{0x290, 0x7f0, 0x10},
+	{0x7f8, 0x810, 0x20},
+}};
+inline constexpr Layout layout{threadOffsets, 0x850};
+#elif defined(BLUTTER_SHOREBIRD_C67C)
+inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
+	{0x280, 0x7c0, 0x10},
+	{0x7c8, 0x7e0, 0x20},
+}};
+inline constexpr Layout layout{threadOffsets, 0x820};
+#elif defined(BLUTTER_SHOREBIRD_4503)
+inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
+	{0x288, 0x7d0, 0x10},
+	{0x7d8, 0x7f0, 0x20},
+}};
+inline constexpr Layout layout{threadOffsets, 0x830};
 #elif defined(BLUTTER_SHOREBIRD_DB65)
 inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
 	{0x288, 0x6d8, 0x10},

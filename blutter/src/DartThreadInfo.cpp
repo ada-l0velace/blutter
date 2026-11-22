@@ -74,7 +74,19 @@ static void initThreadOffsetNames()
 	LEAF_RUNTIME_ENTRY_LIST(DEFINE_LEFT_FN_INFO);
 #undef DEFINE_LEFT_FN_INFO
 
-#if defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_DB65) || defined(BLUTTER_SHOREBIRD_8768)
+#if defined(BLUTTER_SHOREBIRD_4503) || defined(BLUTTER_SHOREBIRD_C67C) || defined(BLUTTER_SHOREBIRD_7BE3)
+	decltype(threadOffsetNames) targetNames;
+	for (const auto& [offset, name] : threadOffsetNames) {
+		if (offset > dart::Thread::api_top_scope_offset()) continue;
+		if (!targetNames.emplace(TargetThreadOffset(offset), name).second)
+			throw std::runtime_error("Conflicting target Thread offset names");
+	}
+	threadOffsetNames = std::move(targetNames);
+	decltype(leafFunctionMap) targetLeafFunctions;
+	for (const auto& [offset, info] : leafFunctionMap)
+		targetLeafFunctions.emplace(TargetThreadOffset(offset), info);
+	leafFunctionMap = std::move(targetLeafFunctions);
+#elif defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_DB65) || defined(BLUTTER_SHOREBIRD_8768)
 	decltype(threadOffsetNames) targetNames;
 	for (const auto& [offset, name] : threadOffsetNames) {
 		// The tail fields have no established target layout in this family.

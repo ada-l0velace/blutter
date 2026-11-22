@@ -21,9 +21,41 @@ class RuntimeProfile:
     patch: str
     abi_probe: str = 'guarded'
     probe_required: bool = False
+    legacy_features: bool = False
+    source_candidates: bool = True
 
 
 RUNTIME_PROFILES = {
+    'shorebird_7be3': RuntimeProfile('3.9.0', '7be357502684025ba3bb3e785795aa94',
+                                     '6c542d08a74643ea420d8ca8aa12d98369da540c',
+                                     '54588cb8088890ea08fe1a31b95efe478a4609b5',
+                                     'BLUTTER_SHOREBIRD_7BE3', 'shorebird_7be3_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True),
+    'shorebird_c67c': RuntimeProfile('3.8.0', 'c67c1c9eba001c099d90934b38e2c56d',
+                                     '73a8f8379bfb9aa6499a2e435d5777c164b986b3',
+                                     'b04011c77cd93e6ab9144af37976733b558d716c',
+                                     'BLUTTER_SHOREBIRD_C67C', 'shorebird_c67c_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True, legacy_features=True),
+    'shorebird_4503': RuntimeProfile('3.7.0', '4503042644b89eff5f27927329b366e1',
+                                     'ac75ff6df8576a68e545685306011788a54b5cd7',
+                                     'a8bfb132c5f7b9555d13ea79eaf0eaa77825824d',
+                                     'BLUTTER_SHOREBIRD_4503', 'shorebird_4503_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True, legacy_features=True, source_candidates=False),
+    'shorebird_0dfa': RuntimeProfile('3.7.0', '0dfab2217405b81801af50c522e8ba44',
+                                     'a9aaaaf0919d79fa02e144f03793e868d1bb1b55',
+                                     'a8bfb132c5f7b9555d13ea79eaf0eaa77825824d',
+                                     'BLUTTER_SHOREBIRD_4503', 'shorebird_4503_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True, legacy_features=True, source_candidates=False),
+    'shorebird_a294': RuntimeProfile('3.7.2', 'a29469ee3f3679f959535b76b44e7fc3',
+                                     '82e21760c682fccf052b0329ebfd34efa7eeff68',
+                                     '9594995093f642957b780603c6435d9e7a61b923',
+                                     'BLUTTER_SHOREBIRD_4503', 'shorebird_4503_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True, legacy_features=True, source_candidates=False),
+    'shorebird_fee3': RuntimeProfile('3.7.2', 'fee3de0d0af52c31bb081d4226a13a42',
+                                     'c4daf6fc1f2997fe174d46d722fe15ca6c32d5c7',
+                                     '9594995093f642957b780603c6435d9e7a61b923',
+                                     'BLUTTER_SHOREBIRD_4503', 'shorebird_4503_runtime.patch',
+                                     'guarded_relocations_v1', probe_required=True, legacy_features=True, source_candidates=False),
     'shorebird_3b9d': RuntimeProfile('3.12.0', '3b9dd32ebfb285543e9955e017f2d6f9',
                                      '6500c84eba818b598fb967bd0276e6e50cdd02c9',
                                      '98116461144f4429ab873f8497023a5ec3b08127',
@@ -112,8 +144,20 @@ def verify_engine_profile(profile, engine_ids, flags):
     if selected:
         if selected.engine not in engine_ids:
             raise RuntimeError('Shorebird snapshot matches, but the engine revision is unverified')
-        verify_build_flags(flags)
+        verify_profile_features(profile, flags)
 
+
+def verify_profile_features(profile, flags):
+    if not runtime_profile(profile).legacy_features:
+        verify_build_flags(flags)
+        return
+    expected = {'product', 'no-code_comments', 'dedup_instructions', 'no-tsan',
+                'no-msan', 'arm64', 'android', 'compressed-pointers'}
+    dwarf_modes = {'dwarf_stack_traces_mode', 'no-dwarf_stack_traces_mode'}
+    observed = set(flags)
+    if (len(observed & dwarf_modes) != 1 or
+            observed - dwarf_modes != expected or len(flags) != len(expected) + 1):
+        raise RuntimeError('Unsupported legacy snapshot feature set')
 
 def verify_build_flags(flags):
     required = {'product', 'no-shared_data', 'compressed-pointers'}

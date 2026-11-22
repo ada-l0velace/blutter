@@ -9,7 +9,16 @@
 static intptr_t ExpectedThreadOffset(intptr_t offset)
 {
 	// Keep the supported mappings independent of the production layout table.
-#if defined(BLUTTER_SHOREBIRD_DB65)
+#if defined(BLUTTER_SHOREBIRD_7BE3)
+	if (offset >= 0x290 && offset <= 0x7f0) return offset + 0x10;
+	if (offset >= 0x7f8 && offset <= 0x810) return offset + 0x20;
+#elif defined(BLUTTER_SHOREBIRD_C67C)
+	if (offset >= 0x280 && offset <= 0x7c0) return offset + 0x10;
+	if (offset >= 0x7c8 && offset <= 0x7e0) return offset + 0x20;
+#elif defined(BLUTTER_SHOREBIRD_4503)
+	if (offset >= 0x288 && offset <= 0x7d0) return offset + 0x10;
+	if (offset >= 0x7d8 && offset <= 0x7f0) return offset + 0x20;
+#elif defined(BLUTTER_SHOREBIRD_DB65)
 	if (offset >= 0x288 && offset <= 0x6d8) return offset + 0x10;
 	if (offset >= 0x6e0 && offset <= 0x880) return offset + 0x20;
 #elif defined(BLUTTER_SHOREBIRD_26A7)
@@ -75,7 +84,13 @@ static void CheckLayoutContract()
 			throw std::runtime_error("Invalid native-call state offset accepted");
 		}
 	}
-#if defined(BLUTTER_SHOREBIRD_DB65)
+#if defined(BLUTTER_SHOREBIRD_7BE3)
+	constexpr std::optional<intptr_t> expectedStateOffset = 0x850;
+#elif defined(BLUTTER_SHOREBIRD_C67C)
+	constexpr std::optional<intptr_t> expectedStateOffset = 0x820;
+#elif defined(BLUTTER_SHOREBIRD_4503)
+	constexpr std::optional<intptr_t> expectedStateOffset = 0x830;
+#elif defined(BLUTTER_SHOREBIRD_DB65)
 	constexpr std::optional<intptr_t> expectedStateOffset = 0x8d8;
 #elif defined(BLUTTER_SHOREBIRD_3C9C)
 	constexpr std::optional<intptr_t> expectedStateOffset = 0x8f0;
@@ -105,11 +120,39 @@ int main()
 		CheckLayoutContract();
 		Check(0x48, 0x48); // stack_limit
 		Check(0x278, 0x278); // jump_to_frame_entry_point
+#if !defined(BLUTTER_SHOREBIRD_C67C)
 		Check(0x280, 0x280); // slow_type_test_entry_point
-#if !defined(BLUTTER_SHOREBIRD_DB65)
+#endif
+#if !defined(BLUTTER_SHOREBIRD_DB65) && !defined(BLUTTER_SHOREBIRD_4503) && !defined(BLUTTER_SHOREBIRD_C67C)
 		Check(0x288, 0x288); // resume_interpreter_adjusted_entry_point
 #endif
-#if defined(BLUTTER_SHOREBIRD_DB65)
+#if defined(BLUTTER_SHOREBIRD_7BE3)
+		Check(0x288, 0x288); // last cached slot before the vendor insertions
+		Check(0x290, 0x2a0); // bootstrap native wrapper
+		Check(0x7b8, 0x7c8); // VM tag
+		Check(0x7f0, 0x800); // saved shadow call stack
+		Check(0x7f8, 0x818); // execution state
+		Check(0x800, 0x820); // safepoint state
+		Check(0x810, 0x830); // API top scope
+		Check(0x818, 0x818); // omit unproved tail
+#elif defined(BLUTTER_SHOREBIRD_C67C)
+		Check(0x280, 0x290); // bootstrap native wrapper
+		Check(0x288, 0x298); // no-scope native wrapper
+		Check(0x788, 0x798); // VM tag
+		Check(0x7c0, 0x7d0); // saved shadow call stack
+		Check(0x7c8, 0x7e8); // execution state
+		Check(0x7d0, 0x7f0); // safepoint state
+		Check(0x7e0, 0x800); // API top scope
+		Check(0x7e8, 0x7e8); // omit unproved tail
+#elif defined(BLUTTER_SHOREBIRD_4503)
+		Check(0x288, 0x298); // bootstrap native wrapper
+		Check(0x798, 0x7a8); // VM tag
+		Check(0x7d0, 0x7e0); // saved shadow call stack
+		Check(0x7d8, 0x7f8); // execution state
+		Check(0x7e0, 0x800); // safepoint state
+		Check(0x7f0, 0x810); // API top scope
+		Check(0x7f8, 0x7f8); // unproved tail is not translated
+#elif defined(BLUTTER_SHOREBIRD_DB65)
 		Check(0x288, 0x298); // bootstrap native wrapper
 		Check(0x688, 0x698); // top exit frame
 		Check(0x6b0, 0x6c0); // VM tag

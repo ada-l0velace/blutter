@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "InstructionsTableCompat.h"
 #include "DartFunction.h"
 #include "DartClass.h"
 #include "DartLibrary.h"
@@ -38,7 +39,7 @@ static std::pair<uint64_t, uint64_t> discardedFunctionRange(uint64_t entryPoint)
 					hi = mid;
 			}
 			const auto index = lo - 1;
-			if (index < 0 || index >= table.FirstEntryWithCode() || index + 1 >= length)
+			if (index < 0 || index >= SnapshotSdk::FirstEntryWithCode(table) || index + 1 >= length)
 				break;
 			const auto start = table.EntryPointAt(index);
 			const auto end = table.EntryPointAt(index + 1);

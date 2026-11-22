@@ -123,6 +123,29 @@ class ReaderCompatibility(unittest.TestCase):
         info = DartLibInfo(self.profile.version, 'android', 'arm64', True, self.profile.snapshot_hash)
         self.assertTrue(info.sdk_key.startswith('3.12.2_'))
 
+    def test_legacy_candidate_requires_its_feature_policy_and_scope(self):
+        from dataclasses import replace
+        flags = ['product', 'no-code_comments', 'no-dwarf_stack_traces_mode',
+                 'dedup_instructions', 'no-tsan', 'no-msan', 'arm64', 'android',
+                 'compressed-pointers']
+        legacy = replace(self.profile, legacy_features=True)
+        with patch.dict(profiles.RUNTIME_PROFILES, {'authored': legacy}), \
+                patch.object(compatibility, '_engine_source', return_value=('4' * 40, '5' * 40)) as engine, \
+                patch.object(compatibility, '_contract', return_value=[]):
+            for bad_flags in (self.flags, flags + ['product']):
+                with self.subTest(flags=bad_flags), self.assertRaisesRegex(RuntimeError, 'legacy snapshot feature'):
+                    self.select(flags=bad_flags)
+            engine.assert_not_called()
+            selection = self.select(flags=flags)
+            self.assertTrue(selection.needs_probe)
+            self.assertEqual(selection.engine_revision, '4' * 40)
+            engine.assert_called_once()
+        with patch.dict(profiles.RUNTIME_PROFILES, {'authored': replace(legacy, source_candidates=False)}), \
+                patch.object(compatibility, '_engine_source') as engine:
+            with self.assertRaisesRegex(RuntimeError, 'engine revision is unverified'):
+                self.select(version=legacy.version, flags=flags)
+            engine.assert_not_called()
+
     def test_unknown_engine_with_same_version_also_requires_qualification(self):
         with patch.object(compatibility, '_engine_source', return_value=('4' * 40, '5' * 40)), \
                 patch.object(compatibility, '_contract', return_value=[]):
