@@ -1,0 +1,68 @@
+diff --git a/runtime/vm/app_snapshot.cc b/runtime/vm/app_snapshot.cc
+index aabf63d..56e5134 100644
+--- a/runtime/vm/app_snapshot.cc
++++ b/runtime/vm/app_snapshot.cc
+@@ -728,6 +728,9 @@ class Deserializer : public ThreadStackResource {
+   }
+ 
+   ObjectPtr Ref(intptr_t index) const {
++    if (index <= 0 || index > num_objects_) {
++      FATAL("Snapshot reference index out of range: %" Pd, index);
++    }
+     ASSERT(index > 0);
+     ASSERT(index <= num_objects_);
+     return refs_->untag()->element(index);
+@@ -766,6 +769,13 @@ class Deserializer : public ThreadStackResource {
+     ReadDispatchTable(&stream_, /*deferred=*/false, InstructionsTable::Handle(),
+                       -1, -1);
+   }
++  void ReadEmptyIndirectStaticCallTable() {
++    // The compiled reference reads an unsigned count after the dispatch table.
++    // Only the canonical empty representation is understood by this reader.
++    if (stream_.PendingBytes() != 1 || Read<uint8_t>() != 0x80) {
++      FATAL("Unsupported indirect static call table or root extent");
++    }
++  }
+   void ReadDispatchTable(ReadStream* stream,
+                          bool deferred,
+                          const InstructionsTable& root_instruction_table,
+@@ -7597,6 +7607,7 @@ class ProgramDeserializationRoots : public DeserializationRoots {
+ 
+     // Deserialize dispatch table (when applicable)
+     d->ReadDispatchTable();
++    d->ReadEmptyIndirectStaticCallTable();
+   }
+ 
+   void PostLoad(Deserializer* d, const Array& refs) override {
+@@ -10071,6 +10082,11 @@ void Deserializer::Deserialize(DeserializationRoots* roots) {
+       for (intptr_t i = 0; i < num_clusters_; i++) {
+         clusters_[i] = ReadCluster();
+         clusters_[i]->ReadAlloc(this);
++        // The 8e28 allocation record has an additional unsigned field.
++        // Accept only the canonical empty representation.
++        if (stream_.PendingBytes() == 0 || Read<uint8_t>() != 0x80) {
++          FATAL("Unsupported snapshot cluster allocation metadata");
++        }
+ #if defined(DEBUG)
+         intptr_t serializers_next_ref_index_ = Read<int32_t>();
+         ASSERT_EQUAL(serializers_next_ref_index_, next_ref_index_);
+@@ -10079,6 +10095,9 @@ void Deserializer::Deserialize(DeserializationRoots* roots) {
+     }
+ 
+     // We should have completely filled the ref array.
++    if (next_ref_index_ - kFirstReference != num_objects_) {
++      FATAL("Snapshot object allocation count mismatch");
++    }
+     ASSERT_EQUAL(next_ref_index_ - kFirstReference, num_objects_);
+ 
+     {
+@@ -10093,6 +10112,9 @@ void Deserializer::Deserialize(DeserializationRoots* roots) {
+     }
+ 
+     roots->ReadRoots(this);
++    if (stream_.PendingBytes() != 0) {
++      FATAL("Unread snapshot root data: %" Pd, stream_.PendingBytes());
++    }
+ 
+ #if defined(DEBUG)
+     int32_t section_marker = Read<int32_t>();
