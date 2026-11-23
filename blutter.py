@@ -321,7 +321,7 @@ def build_and_run(input: BlutterInput):
             proof = run_probe(input.blutter_file, input.libapp_path, input.dart_info.libflutter_path,
                               expected_abi=runtime_profile(selection.profile).abi_probe)
             write_selection_report(input.outdir, selection, reader_metadata, proof)
-            if proof.get('abi_kind') == 'arm64_stub_layout_v1':
+            if 'abi_stubs_checked' in proof:
                 detail = (f'{proof["abi_stubs_checked"]} ABI stubs, '
                           f'{proof["thread_accesses_checked"]} Thread accesses')
             else:

@@ -285,17 +285,37 @@ class OriginalStubEvidence(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'unsupported Thread access'):
             evidence.thread_accesses([0xb9404340])  # A 32-bit load has a different contract.
 
+    def test_wrapper_requires_an_immediate_thread_alias_load_and_call(self):
+        # MOV X7,X26; LDR X30,[X7,#0x80]; BLR X30.
+        move, load, call = 0xaa1a03e7, 0xf94040fe, 0xd63f03c0
+        words = [move, load, call]
+        self.assertEqual(evidence.thread_accesses(words), [])
+        self.assertEqual(evidence.wrapper_thread_accesses(words), [('ldr', 30, 0x80)])
+        for broken in ([load, call], [move, 0xd503201f, load, call],
+                       [move, load, 0xd63f0220], words * 2):
+            with self.subTest(broken=broken), self.assertRaisesRegex(RuntimeError, 'one Thread alias'):
+                evidence.wrapper_thread_accesses(broken)
+
+    def test_entry_point_contract_keeps_other_stub_contracts(self):
+        original = evidence.contracts()
+        entry_points = evidence.contracts(entry_points=True)
+        expected = original.pop('CallNativeThroughSafepoint')
+        new = entry_points.pop('CallNativeThroughSafepoint')
+        self.assertEqual(original, entry_points)
+        self.assertEqual(new, [(op, reg, role.replace('_stub', '_entry_point')) for op, reg, role in expected])
+
     def test_abi_mode_cannot_be_selected_by_a_report_alone(self):
-        report = {'schema': 1, 'status': 'deserialized', 'abi_kind': 'arm64_stub_layout_v1'}
-        with patch.object(reader_probe, '_original_table') as original:
-            with self.assertRaisesRegex(RuntimeError, 'ABI proof kind'):
-                reader_probe.validate_probe(report, self.path, self.path)
-            original.assert_not_called()
+        for kind in evidence.STUB_ABI_KINDS:
+            with self.subTest(kind=kind), patch.object(reader_probe, '_original_table') as original:
+                report = {'schema': 1, 'status': 'deserialized', 'abi_kind': kind}
+                with self.assertRaisesRegex(RuntimeError, 'ABI proof kind'):
+                    reader_probe.validate_probe(report, self.path, self.path)
+                original.assert_not_called()
 
     def test_exact_stub_family_registration_still_requires_a_probe(self):
         from reader_profiles import RUNTIME_PROFILES
         from reader_compatibility import ReaderSelection
-        selected = [name for name, p in RUNTIME_PROFILES.items() if p.abi_probe == 'arm64_stub_layout_v1']
+        selected = [name for name, p in RUNTIME_PROFILES.items() if p.abi_probe in evidence.STUB_ABI_KINDS]
         self.assertTrue(selected)
         for name in selected:
             profile = RUNTIME_PROFILES[name]

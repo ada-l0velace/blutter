@@ -76,7 +76,7 @@ inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
 	{0x750, 0x8e0, 0x20},
 }};
 inline constexpr Layout layout{threadOffsets, std::nullopt};
-#elif defined(BLUTTER_SHOREBIRD_8768)
+#elif defined(BLUTTER_SHOREBIRD_8768) || defined(BLUTTER_SHOREBIRD_4AB1)
 inline constexpr std::array<ThreadOffsetRange, 2> threadOffsets = {{
 	{0x290, 0x700, 0x10},
 	{0x708, 0x898, 0x20},

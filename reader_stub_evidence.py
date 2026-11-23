@@ -10,6 +10,7 @@ from runtime_evidence import MAX_LIBRARY_BYTES, MAX_PROGRAM_HEADERS
 MAX_RELOCATIONS = 1_000_000
 MAX_STUB_BYTES = 64 * 1024
 MAX_NAME_TABLE_CANDIDATES = 64
+STUB_ABI_KINDS = ('arm64_stub_layout_v1', 'arm64_stub_layout_4ab1')
 
 
 def require(condition, message):
@@ -217,14 +218,17 @@ NATIVE = [('str', 29, 'top_exit_frame_info'), ('str', 10, 'exit_through_ffi'),
           ('ldr', 17, 'enter_safepoint_stub'), ('ldr', 17, 'exit_safepoint_stub'),
           ('str', 10, 'vm_tag'), ('str', 10, 'execution_state'),
           ('str', 31, 'top_exit_frame_info'), ('str', 10, 'exit_through_ffi')]
+NATIVE_WRAPPERS = [('CallBootstrapNative', 'bootstrap_native_wrapper_entry_point'),
+                   ('CallNoScopeNative', 'no_scope_native_wrapper_entry_point'),
+                   ('CallAutoScopeNative', 'auto_scope_native_wrapper_entry_point')]
 
 
-def contracts():
+def contracts(entry_points=False):
+    safepoint_roles = {'enter_safepoint_stub': 'enter_safepoint_entry_point',
+                       'exit_safepoint_stub': 'exit_safepoint_entry_point'} if entry_points else {}
     result = {'CallToRuntime': RUNTIME, 'AllocateArray': ARRAY,
-              'CallNativeThroughSafepoint': NATIVE}
-    for name, role in [('CallBootstrapNative', 'bootstrap_native_wrapper_entry_point'),
-                       ('CallNoScopeNative', 'no_scope_native_wrapper_entry_point'),
-                       ('CallAutoScopeNative', 'auto_scope_native_wrapper_entry_point')]:
+              'CallNativeThroughSafepoint': [(op, reg, safepoint_roles.get(role, role)) for op, reg, role in NATIVE]}
+    for name, role in NATIVE_WRAPPERS:
         result[name] = [('str', 29, 'top_exit_frame_info'), ('str', 6, 'exit_through_ffi'),
                         ('str', 5, 'vm_tag'), ('ldr', 30, role)] + RUNTIME[4:]
     return result
@@ -239,6 +243,17 @@ def thread_accesses(words):
             result.append(('ldr' if opcode == 0xf9400000 else 'str', word & 31,
                            ((word >> 10) & 4095) * 8))
     return result
+
+
+def wrapper_thread_accesses(words):
+    # The wrapper copies THR to X7 immediately before loading and calling X30.
+    # Accept that single proven alias only within the three native wrappers.
+    loads = [i + 1 for i, (move, load, call) in enumerate(zip(words, words[1:], words[2:]))
+             if move == 0xaa1a03e7 and load & 0xffc003ff == 0xf94000fe and call == 0xd63f03c0]
+    require(len(loads) == 1, 'expected one Thread alias load and call in native wrapper')
+    index = loads[0]
+    normalized = (words[index] & ~(31 << 5)) | (26 << 5)
+    return thread_accesses(words[:index] + [normalized] + words[index + 1:])
 
 
 def validate_stub_abi(report, app, engine, ranges):
@@ -261,13 +276,18 @@ def validate_stub_abi(report, app, engine, ranges):
     table = validate_engine_stub_table(engine, names)
     by_name = {s['name']: s for s in stubs}
     checked = 0
-    for name, sequence in contracts().items():
+    abi_kind = report['abi_kind']
+    entry_points = abi_kind == 'arm64_stub_layout_4ab1'
+    sequences = contracts(entry_points)
+    wrappers = {name for name, _ in NATIVE_WRAPPERS} if entry_points else set()
+    for name, sequence in sequences.items():
         require(name in by_name, 'required ABI stub missing: ' + name)
         require(all(role in offsets for _, _, role in sequence), 'required ABI Thread role missing')
         stub = by_name[name]
         words = [v[0] for v in struct.iter_unpack('<I', app.read(stub['start'], stub['size'], executable=True))]
         expected = [(op, reg, offsets[role]) for op, reg, role in sequence]
-        require(thread_accesses(words) == expected, 'Thread ABI sequence mismatch in ' + name)
+        accesses = wrapper_thread_accesses(words) if name in wrappers else thread_accesses(words)
+        require(accesses == expected, 'Thread ABI sequence mismatch in ' + name)
         checked += len(expected)
         if name == 'CallNativeThroughSafepoint':
             require('safepoint_state' in offsets, 'safepoint role missing')
@@ -276,6 +296,11 @@ def validate_stub_abi(report, app, engine, ranges):
                       if a & 0xffe0001f == 0xd2800011 and b == 0x8b110351]
             require(states == [offsets['safepoint_state']] * 2,
                     'safepoint ABI address construction mismatch')
-    return {'abi_kind': 'arm64_stub_layout_v1', 'engine_stub_table': table,
-            'abi_stubs_checked': len(contracts()), 'thread_accesses_checked': checked,
+            if entry_points:
+                calls = [((load >> 10) & 4095) * 8 for load, call in zip(words, words[1:])
+                         if load & 0xffc003ff == 0xf9400351 and call == 0xd63f0220]
+                require(calls == [offsets['enter_safepoint_entry_point'], offsets['exit_safepoint_entry_point']],
+                        'safepoint entry-point load and call mismatch')
+    return {'abi_kind': abi_kind, 'engine_stub_table': table,
+            'abi_stubs_checked': len(sequences), 'thread_accesses_checked': checked,
             'safepoint_addresses_checked': 2}

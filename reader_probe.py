@@ -12,6 +12,7 @@ from elftools.common.exceptions import ELFError
 
 from binary_input import open_binary_input, read_exact
 from reader_cache import artifact_hash
+from reader_stub_evidence import STUB_ABI_KINDS
 from runtime_evidence import collect_guard_evidence, GuardKind, GuardStatus, MAX_LIBRARY_BYTES
 
 PROBE_SCHEMA = 1
@@ -112,17 +113,17 @@ def _original_table(path, report, ranges=None):
 def validate_probe(report, libapp, libflutter, expected_abi="guarded"):
     _require(isinstance(report, dict) and report.get('schema') == PROBE_SCHEMA and
              report.get('status') == 'deserialized', 'invalid native probe report')
-    _require(expected_abi in ('guarded', 'guarded_relocations_v1', 'arm64_stub_layout_v1'),
+    _require(expected_abi in ('guarded', 'guarded_relocations_v1', *STUB_ABI_KINDS),
              'unsupported reader ABI proof kind')
     actual_abi = report.get('abi_kind', 'guarded')
     _require(actual_abi == expected_abi, 'unexpected reader ABI proof kind')
-    ranges = {} if actual_abi == 'arm64_stub_layout_v1' else None
+    ranges = {} if actual_abi in STUB_ABI_KINDS else None
     count = _original_table(libapp, report, ranges) if ranges is not None else _original_table(libapp, report)
     names = report.get('vm_stubs')
     _require(isinstance(names, list) and 1 <= len(names) <= 4096 and
              all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]{0,127}', n) for n in names) and
              len(set(names)) == len(names), 'invalid ordered VM stub names')
-    if actual_abi == 'arm64_stub_layout_v1':
+    if actual_abi in STUB_ABI_KINDS:
         from reader_stub_evidence import OriginalElf, validate_stub_abi
         proof = validate_stub_abi(report, OriginalElf(libapp), OriginalElf(libflutter), ranges)
         return dict(proof, schema=PROBE_SCHEMA, libapp_sha256=artifact_hash(libapp),

@@ -86,7 +86,7 @@ static void initThreadOffsetNames()
 	for (const auto& [offset, info] : leafFunctionMap)
 		targetLeafFunctions.emplace(TargetThreadOffset(offset), info);
 	leafFunctionMap = std::move(targetLeafFunctions);
-#elif defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_DB65) || defined(BLUTTER_SHOREBIRD_8768)
+#elif defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_DB65) || defined(BLUTTER_SHOREBIRD_8768) || defined(BLUTTER_SHOREBIRD_4AB1)
 	decltype(threadOffsetNames) targetNames;
 	for (const auto& [offset, name] : threadOffsetNames) {
 		// The tail fields have no established target layout in this family.
@@ -94,6 +94,11 @@ static void initThreadOffsetNames()
 		if (!targetNames.emplace(TargetThreadOffset(offset), name).second)
 			throw std::runtime_error("Conflicting target Thread offset names");
 	}
+#if defined(BLUTTER_SHOREBIRD_4AB1)
+	// The compiler emits direct calls through these Thread entry points.
+	targetNames.emplace(0x938, "enter_safepoint_entry_point");
+	targetNames.emplace(0x940, "exit_safepoint_entry_point");
+#endif
 	threadOffsetNames = std::move(targetNames);
 	decltype(leafFunctionMap) targetLeafFunctions;
 	for (const auto& [offset, info] : leafFunctionMap)

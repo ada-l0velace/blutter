@@ -150,6 +150,15 @@ if (BLUTTER_SHOREBIRD_7BE3)
     list(APPEND defines BLUTTER_SHOREBIRD_7BE3)
 endif()
 
+option(BLUTTER_SHOREBIRD_4AB1 "Reader for the verified Shorebird 4ab1 snapshot" OFF)
+if (BLUTTER_SHOREBIRD_4AB1)
+    if (BLUTTER_SHOREBIRD_3C9C OR BLUTTER_SHOREBIRD_8399 OR BLUTTER_SHOREBIRD_7D8F OR BLUTTER_SHOREBIRD_26A7 OR BLUTTER_SHOREBIRD_DB65 OR BLUTTER_SHOREBIRD_8768 OR BLUTTER_SHOREBIRD_4503 OR BLUTTER_SHOREBIRD_C67C OR BLUTTER_SHOREBIRD_7BE3)
+        message(FATAL_ERROR "Select only one custom runtime profile")
+    endif()
+    # Reuse the 188-stub snapshot parser with the separately verified target ABI.
+    list(APPEND defines BLUTTER_SHOREBIRD_3C9C BLUTTER_SHOREBIRD_4AB1)
+endif()
+
 if (MSVC)
 	# remove compiler exception handler options
 	string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})

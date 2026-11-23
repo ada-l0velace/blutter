@@ -11,7 +11,7 @@
 void WriteReaderProbe(const std::filesystem::path& destination, uintptr_t libraryBase)
 {
 #ifdef HAS_INSTRUCTIONS_TABLE_RODATA
-#if !defined(BLUTTER_SHOREBIRD_26A7) && !defined(BLUTTER_SHOREBIRD_8768)
+#if !defined(BLUTTER_SHOREBIRD_26A7) && !defined(BLUTTER_SHOREBIRD_8768) && !defined(BLUTTER_SHOREBIRD_4AB1)
 	if (!TargetRuntime::hasNativeCallGuard)
 		throw std::runtime_error("Reader probing requires a supported guarded runtime family");
 #endif
@@ -71,8 +71,12 @@ void WriteReaderProbe(const std::filesystem::path& destination, uintptr_t librar
 	file << '"' << #name << '"';
 	VM_STUB_CODE_LIST(WRITE_STUB_NAME);
 #undef WRITE_STUB_NAME
-#if defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_8768)
+#if defined(BLUTTER_SHOREBIRD_26A7) || defined(BLUTTER_SHOREBIRD_8768) || defined(BLUTTER_SHOREBIRD_4AB1)
+#if defined(BLUTTER_SHOREBIRD_4AB1)
+	file << "],\"abi_kind\":\"arm64_stub_layout_4ab1\",\"thread_offsets\":{";
+#else
 	file << "],\"abi_kind\":\"arm64_stub_layout_v1\",\"thread_offsets\":{";
+#endif
 	bool firstOffset = true;
 	for (const auto& [offset, name] : GetThreadOffsetsMap()) {
 		if (!firstOffset) file << ',';
